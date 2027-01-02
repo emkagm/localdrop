@@ -19,6 +19,7 @@ from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse, Response, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 
+from . import network
 from .config import Config
 from .security import CHUNK_SIZE, TransferError
 from .store import HOST_ID, Device, Store
@@ -183,11 +184,7 @@ def content_disposition(filename: str) -> str:
 def verify_private_client(ip: str, testing: bool) -> bool:
     if testing and ip == "testclient":
         return True
-    try:
-        addr = ipaddress.ip_address(ip)
-    except ValueError:
-        return False
-    return bool(addr.is_private or addr.is_loopback or addr.is_link_local)
+    return network.is_lan_ip(ip)
 
 
 def _search_path(path: Path, root: Path) -> bool:

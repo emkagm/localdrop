@@ -34,10 +34,35 @@ def _kind_for(name: str) -> str:
     return "Network"
 
 
+# RFC 6598 shared address space (100.64.0.0/10) is used by carrier-grade NAT,
+# Tailscale and some routers. ipaddress reports is_private=False for it even
+# though it is not globally routable and behaves like a LAN address, so treat
+# it as local to keep QR pairing and local-only checks working on those nets.
+_SHARED_ADDRESS_SPACE = ipaddress.ip_network("100.64.0.0/10")
+
+
+def _is_local_addr(addr: ipaddress.IPv4Address | ipaddress.IPv6Address) -> bool:
+    return bool(
+        addr.is_private
+        or addr.is_loopback
+        or addr.is_link_local
+        or (addr.version == 4 and addr in _SHARED_ADDRESS_SPACE)
+    )
+
+
+def is_lan_ip(ip: str) -> bool:
+    """Return True if *ip* is reachable on a local/home/VPN network."""
+    try:
+        addr = ipaddress.ip_address(ip)
+    except ValueError:
+        return False
+    return _is_local_addr(addr)
+
+
 def _classify(ip: str) -> tuple[bool, bool, bool]:
     try:
         addr = ipaddress.ip_address(ip)
-        return bool(addr.is_private), bool(addr.is_loopback), bool(addr.is_link_local)
+        return _is_local_addr(addr), bool(addr.is_loopback), bool(addr.is_link_local)
     except ValueError:
         return False, False, False
 
